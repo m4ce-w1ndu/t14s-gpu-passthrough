@@ -86,6 +86,14 @@ an adapter-level recovery, so they never got that re-init.
 - `tools/gpu-test-monitor.sh B6` starts the VM and logs interrupts/s, the GPU state and new WATCHDOG dumps to
   `logs/`.
 
+**Test B6 (seamless boot off): interrupted by Windows Update after 96 s, inconclusive.**
+- The startup **interrupt storm is gone**: from +46 s the GPU sits at a steady ~63 interrupts/s (vblank),
+  where B3 had ~31,000/s for 80 s. One live dump `0x193` (p1=0x810) at +70 s.
+- The panel stayed black until TrustedInstaller started a planned restart (+96 s). The panel showed Windows'
+  "Restarting" screen only after the shutdown task had disabled the AMD device, so the **GOP framebuffer
+  (basic display) path reaches eDP**. The output of the AMD driver doesn't.
+- The update has since finished in emulated mode. Repeat with an uninterrupted run of 4+ minutes.
+
 ## Status (2026-11-27)
 
 | | |

@@ -2,7 +2,7 @@
 # Start win11 in passthrough mode and record a timeline of the run, so a test needs no manual polling.
 #   setsid -f tools/gpu-test-monitor.sh B6 > /dev/null 2>&1    (then: tail -f logs/<test>-*.log)
 # Host side, every second for DURATION s: GPU MSI-X interrupts/s (vfio).
-# Guest side, every 10 s once the agent answers: GPU device status/problem code, new WATCHDOG dumps
+# Guest side, every 15 s once the agent answers: GPU device status/problem code, new WATCHDOG dumps
 # with their bug check code, current display mode. All lines carry +seconds since the VM start.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -35,20 +35,15 @@ virsh start "$DOM" || { say "virsh start failed"; exit 1; }
 T0=$(date +%s)
 say "VM started (hand-over log: /var/log/t14s-gpu-handover.log)"
 
-prev=$(irqs); agent=0; seen=""
+prev=$(irqs)
 for (( t = 1; t <= DURATION; t++ )); do
     sleep 1
     cur=$(irqs); say "irq/s=$(( cur - prev ))"; prev=$cur
     virsh domstate "$DOM" | grep -q running || { say "VM no longer running"; break; }
-    if (( t % 10 == 0 )); then
-        if out=$(TIMEOUT=8 timeout 9 tools/guest-ps.sh "$GUEST_PS" 2>/dev/null | grep -v -e CLIXML -e '^<Objs'); then
-            (( agent )) || { say "guest agent up"; agent=1; }
-            while IFS= read -r line; do
-                [[ -z $line ]] && continue
-                if [[ $line == dump* ]]; then grep -qxF "$line" <<<"$seen" && continue; seen+="$line"$'\n'; fi
-                say "guest: $line"
-            done <<<"$out"
-        fi
+    if (( t % 15 == 0 )); then
+        # in the background, so a slow guest agent doesn't stall the per-second samples
+        ( out=$(TIMEOUT=25 timeout 30 tools/guest-ps.sh "$GUEST_PS" 2>/dev/null | grep -v -e CLIXML -e '^<Objs') &&
+          while IFS= read -r line; do [[ -n $line ]] && say "guest: $line"; done <<<"$out" ) &
     fi
 done
 say "=== monitor done (VM keeps running; shut Windows down from Start to end the test)"

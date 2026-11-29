@@ -76,6 +76,16 @@ If anything freezes, hold the power button. After the reboot, the log file shows
 - `WmiSetBrightness` is accepted and reads back the new value, but **the backlight does not change**. Windows believes it drives the internal panel, but neither its picture nor its brightness reaches the hardware. The backlight that is on was most likely enabled by the GOP before the OS started.
 - Hypothesis (unconfirmed): the display microcontroller (DMCUB) is not working in the guest. It handles backlight, PSR and eDP power on DCN 2.1, and its firmware is loaded through the PSP, which host and guest share. That would explain the missing brightness control, the black eDP output and the interrupt storm at startup. The host also logs `DMCUB error` for this panel.
 
+**Re-reading B2's timeline (2026-11-29):** VM start 01:26:0x UTC, `0x141` at +21 s and +54 s; the user saw
+"backlight on, black" at about +60 s and the **login screen at about +100 s**. So the picture appeared only
+*after* Windows' TDR recovery had re-initialised the display. The first driver start, which takes over the
+state the GOP left behind (seamless boot), doesn't light eDP; a full re-init does. B3/B5 (TdrDelay=60) never got
+an adapter-level recovery, so they never got that re-init.
+- The driver (`amdkmdag.sys`, 31.0.21921) has a `KMD_EnableSeamlessBoot` key. Set to `0` in
+  `…\Class\{4d36e968…}\0001` for test B6. Everything else is as in B5 (GOP ROM, PSR off, TdrDelay=60).
+- `tools/gpu-test-monitor.sh B6` starts the VM and logs interrupts/s, the GPU state and new WATCHDOG dumps to
+  `logs/`.
+
 ## Status (2026-11-27)
 
 | | |

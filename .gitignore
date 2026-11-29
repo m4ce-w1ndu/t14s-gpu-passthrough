@@ -6,3 +6,4 @@ rom/*
 work/
 *.iso
 __pycache__/
+logs/

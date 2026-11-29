@@ -94,6 +94,16 @@ an adapter-level recovery, so they never got that re-init.
   (basic display) path reaches eDP**. The output of the AMD driver doesn't.
 - The update has since finished in emulated mode. Repeat with an uninterrupted run of 4+ minutes.
 
+**Test B6b (repeat, 5 min uninterrupted): FAIL, black panel with backlight on for the whole run.**
+- Driver up at +31 s, steady ~62 interrupts/s (no storm). `0x193` live dump at +57 s, one `0x141` at +87 s,
+  recovered. Windows reports the GPU OK at 1920x1080@60 the whole time. A 12 s vblank gap at +163..+175 s,
+  with nothing visible on the panel.
+- So disabling seamless boot fixes the startup storm but not the picture. The B2 picture came from a full TDR
+  re-init, which can't be triggered safely (the adapter reset that follows kills the device).
+- **Decision (2026-11-29): passthrough work stops here.** The agreed stop rule was "black from the start in B6".
+  Without an external monitor there is no way to tell a broken eDP path from broken GPU output.
+  `KMD_EnableSeamlessBoot=0` stays in the guest (harmless). Daily use: emulated mode + RDP.
+
 ## Status (2026-11-27)
 
 | | |
@@ -104,7 +114,7 @@ an adapter-level recovery, so they never got that re-init.
 | Restarting Windows inside the VM | hangs in OVMF → `on_reboot=destroy` (host reboots instead) |
 | Returning the GPU to the host after a guest | froze the host once → clean reboot by default |
 
-Next steps when resuming:
+Next steps if this is ever resumed (an external monitor is needed for step 1):
 1. Test with an external monitor (HDMI/USB-C) to separate "GPU output works" from "eDP path broken".
 2. Get OVMF debug output (isa-debugcon) to see what the GOP does and doesn't do on eDP.
 3. Option 2: port the PSP-ring-destroy + MODE2 UEFI reset to Cezanne. It would fix guest restarts and maybe the DMCUB state.
